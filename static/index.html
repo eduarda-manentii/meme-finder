@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>meme-finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b1210;        /* fundo de chat escuro */
+    --panel: #14201b;
+    --panel-2: #1b2a23;
+    --line: #26382f;
+    --ink: #e8f3ec;
+    --ink-dim: #8fa89b;
+    --accent: #25d366;    /* verde mensageiro */
+    --accent-ink: #06130b;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 400 15px/1.5 Inter, system-ui, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header {
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 12px;
+  }
+  header h1 { font: 700 20px "Space Grotesk", sans-serif; margin: 0; letter-spacing: -.02em; }
+  header span { color: var(--ink-dim); font-size: 13px; }
+
+  main {
+    flex: 1; display: grid; grid-template-columns: 380px 1fr;
+    gap: 18px; padding: 18px 22px; min-height: 0;
+  }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+
+  /* ---- coluna esquerda: entrada ---- */
+  .left { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+
+  .drop {
+    flex: 1; min-height: 260px; border: 2px dashed var(--line);
+    border-radius: 18px 18px 18px 4px;   /* balão de chat */
+    background: var(--panel);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; text-align: center; padding: 24px; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .drop.dragover, .drop:focus-visible { border-color: var(--accent); background: var(--panel-2); outline: none; }
+  .drop strong { font: 500 17px Inter, sans-serif; }
+  .drop em { color: var(--ink-dim); font-style: normal; font-size: 13px; }
+  .drop img.preview { max-width: 100%; max-height: 180px; border-radius: 10px; }
+
+  .or { text-align: center; color: var(--ink-dim); font-size: 12px; letter-spacing: .12em; }
+
+  .searchbar { display: flex; gap: 8px; }
+  .searchbar input {
+    flex: 1; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 999px; padding: 12px 18px; color: var(--ink); font: inherit;
+  }
+  .searchbar input:focus-visible { border-color: var(--accent); outline: none; }
+  .searchbar button {
+    background: var(--accent); color: var(--accent-ink); border: 0;
+    border-radius: 999px; padding: 0 20px; font: 500 15px Inter; cursor: pointer;
+  }
+  .searchbar button:focus-visible { outline: 2px solid var(--ink); }
+
+  .status { min-height: 22px; font-size: 13px; color: var(--ink-dim); }
+  .status.error { color: #ff8a80; }
+
+  /* ---- coluna direita: resultados ---- */
+  .right { min-height: 0; overflow: auto; }
+  .hero {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px; margin-bottom: 14px; display: none;
+  }
+  .hero.show { display: block; }
+  .hero img { width: 100%; max-height: 420px; object-fit: contain; border-radius: 10px; background: #000; }
+  .hero .cap { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 10px; }
+  .hero .cap small { color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hero .cap button {
+    background: var(--panel-2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; font: 500 13px Inter;
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .grid figure {
+    margin: 0; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; overflow: hidden; cursor: pointer; position: relative;
+  }
+  .grid figure:hover, .grid figure:focus-visible { border-color: var(--accent); outline: none; }
+  .grid img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+  .grid figcaption {
+    position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.65);
+    border-radius: 6px; padding: 1px 7px; font-size: 11px; color: var(--ink);
+  }
+  .empty { color: var(--ink-dim); text-align: center; padding: 60px 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .grid figure { transition: transform .12s; }
+    .grid figure:hover { transform: translateY(-2px); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>meme-finder</h1>
+  <span>arraste ou cole (Ctrl+V) o print da conversa — ou descreva o meme</span>
+</header>
+
+<main>
+  <section class="left">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Soltar ou colar o print aqui">
+      <strong>Solte o print aqui</strong>
+      <em>ou clique para escolher · ou Ctrl+V direto da área de transferência</em>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+    <p class="or">— OU —</p>
+    <form class="searchbar" id="form">
+      <input id="q" placeholder='descreva: "aragorn gritando for frodo"' autocomplete="off">
+      <button type="submit">Buscar</button>
+    </form>
+    <p class="status" id="status"></p>
+  </section>
+
+  <section class="right">
+    <div class="hero" id="hero">
+      <img id="heroImg" alt="Melhor resultado">
+      <div class="cap"><small id="heroPath"></small><button id="copyBtn" type="button">Copiar caminho</button></div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty">Os resultados aparecem aqui.</p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const drop = $("drop"), grid = $("grid"), status_ = $("status");
+
+function setStatus(msg, isError = false) {
+  status_.textContent = msg;
+  status_.classList.toggle("error", isError);
+}
+
+function mediaUrl(path) { return "/media?path=" + encodeURIComponent(path); }
+
+function render({ query, results }) {
+  grid.innerHTML = "";
+  $("empty").style.display = results.length ? "none" : "block";
+  $("hero").classList.toggle("show", results.length > 0);
+  if (!results.length) { setStatus("Nada encontrado. O índice tem memes? (rode o seed)"); return; }
+
+  const [best, ...rest] = results;
+  $("heroImg").src = mediaUrl(best.path);
+  $("heroPath").textContent = best.path + "  ·  score " + best.score.toFixed(2);
+  $("copyBtn").onclick = () => navigator.clipboard.writeText(best.path)
+    .then(() => setStatus("Caminho copiado."));
+
+  for (const r of rest) {
+    const fig = document.createElement("figure");
+    fig.tabIndex = 0;
+    fig.innerHTML = `<img loading="lazy" src="${mediaUrl(r.path)}" alt="">
+                     <figcaption>${r.score.toFixed(2)}</figcaption>`;
+    const promote = () => { $("heroImg").src = mediaUrl(r.path);
+                            $("heroPath").textContent = r.path + "  ·  score " + r.score.toFixed(2); };
+    fig.onclick = promote;
+    fig.onkeydown = (e) => e.key === "Enter" && promote();
+    grid.appendChild(fig);
+  }
+  setStatus(query ? `Interpretado como: “${query}”` : "");
+}
+
+async function searchText(q) {
+  setStatus("Buscando…");
+  const res = await fetch("/api/search", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query: q }),
+  });
+  render(await res.json());
+}
+
+async function sendPrint(file) {
+  drop.innerHTML = "<strong>Lendo o print…</strong><em>o VLM local está interpretando a conversa</em>";
+  setStatus("Interpretando o print com o VLM (pode levar alguns segundos)…");
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch("/api/print", { method: "POST", body: form });
+  const body = await res.json();
+  if (!res.ok) { resetDrop(); setStatus(body.detail || "Erro ao interpretar o print.", true); return; }
+  const img = document.createElement("img");
+  img.className = "preview"; img.src = URL.createObjectURL(file);
+  resetDrop(); drop.prepend(img);
+  render(body);
+}
+
+function resetDrop() {
+  drop.innerHTML = `<strong>Solte o print aqui</strong>
+    <em>ou clique para escolher · ou Ctrl+V direto da área de transferência</em>`;
+}
+
+/* interações */
+$("form").onsubmit = (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) searchText(q); };
+drop.onclick = () => $("file").click();
+drop.onkeydown = (e) => e.key === "Enter" && $("file").click();
+$("file").onchange = (e) => e.target.files[0] && sendPrint(e.target.files[0]);
+["dragover", "dragleave", "drop"].forEach((ev) =>
+  drop.addEventListener(ev, (e) => {
+    e.preventDefault();
+    drop.classList.toggle("dragover", ev === "dragover");
+    if (ev === "drop" && e.dataTransfer.files[0]) sendPrint(e.dataTransfer.files[0]);
+  })
+);
+window.addEventListener("paste", (e) => {
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+  if (item) sendPrint(item.getAsFile());
+});
+</script>
+</body>
+</html>
